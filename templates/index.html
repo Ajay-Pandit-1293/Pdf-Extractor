@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Purchase Order System</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: Arial, sans-serif; background: #f0f2f5; padding: 24px; }
+        h1 { color: #1a1a2e; margin-bottom: 6px; }
+        .subtitle { color: #555; margin-bottom: 24px; font-size: 14px; }
+
+        .upload-box {
+            background: white;
+            border-radius: 10px;
+            padding: 20px 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        .upload-box label { font-weight: bold; color: #333; }
+        .upload-box input[type=file] { padding: 6px; border: 1px solid #ccc; border-radius: 6px; }
+        .upload-box button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 9px 22px;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .upload-box button:hover { background: #1d4ed8; }
+        .links { margin-left: auto; }
+        .links a {
+            background: #16a34a;
+            color: white;
+            padding: 9px 16px;
+            border-radius: 6px;
+            text-decoration: none;
+            font-size: 13px;
+        }
+        .links a:hover { background: #15803d; }
+
+        .section { margin-bottom: 28px; }
+        .section h2 { color: #1e3a5f; margin-bottom: 10px; font-size: 16px; border-left: 4px solid #2563eb; padding-left: 10px; }
+
+        table { width: 100%; border-collapse: collapse; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.07); }
+        th { background: #1e3a5f; color: white; padding: 11px 14px; text-align: left; font-size: 13px; }
+        td { padding: 10px 14px; font-size: 13px; color: #333; border-bottom: 1px solid #eee; }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: #f8faff; }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .badge-summary  { background: #dbeafe; color: #1d4ed8; }
+        .badge-lot      { background: #dcfce7; color: #15803d; }
+        .badge-nopk     { background: #fef9c3; color: #854d0e; }
+        .badge-retail   { background: #fce7f3; color: #9d174d; }
+        .badge-wholesale{ background: #ede9fe; color: #5b21b6; }
+
+        .empty { text-align: center; padding: 40px; color: #888; background: white; border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+<!-- Add this below the upload-box div -->
+<form action="/delete_all" method="POST" onsubmit="return confirm('Delete ALL records? This cannot be undone!')">
+    <button type="submit" style="background:#dc2626;color:white;border:none;padding:9px 18px;border-radius:6px;cursor:pointer;margin-bottom:20px;">
+        🗑️ Delete All Records
+    </button>
+</form>
+
+<h1>📦 Purchase Order System</h1>
+<p class="subtitle">Upload a Seasalt PO PDF or TXT to extract and store order data.</p>
+
+<div class="upload-box">
+    <label>📄 Upload File:</label>
+    <form action="/upload" method="POST" enctype="multipart/form-data" style="display:flex;gap:10px;align-items:center;">
+        <input type="file" name="file" accept=".pdf,.txt" required>
+        <button type="submit">⬆ Upload & Extract</button>
+    </form>
+    <div class="links">
+        <a href="/console">🖥 View Console Table</a>
+    </div>
+</div>
+
+{% if orders %}
+
+{% set summary_orders = orders | selectattr("record_type", "equalto", "SUMMARY") | list %}
+{% set lot_orders     = orders | selectattr("record_type", "equalto", "LOT")     | list %}
+
+{% if summary_orders %}
+<div class="section">
+    <h2>📋 Summary Table — RRP per Size (Page 1)</h2>
+    <table>
+        <tr>
+            <th>PO Number</th><th>Date</th><th>Buyer</th><th>Supplier</th>
+            <th>Product</th><th>UK Size</th><th>US Size</th><th>EU Size</th>
+            <th>Barcode</th><th>RRP (£)</th><th>Qty</th><th>Total (£)</th>
+        </tr>
+        {% for o in summary_orders %}
+        <tr>
+            <td>{{ o.po_number }}</td>
+            <td>{{ o.po_date }}</td>
+            <td>{{ o.buyer }}</td>
+            <td>{{ o.supplier }}</td>
+            <td>{{ o.product }}</td>
+            <td>{{ o.uk_size }}</td>
+            <td>{{ o.us_size }}</td>
+            <td>{{ o.eu_size }}</td>
+            <td>{{ o.barcode }}</td>
+            <td>£{{ o.unit_price }}</td>
+            <td><strong>{{ o.quantity }}</strong></td>
+            <td>£{{ o.line_total }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+{% endif %}
+
+{% if lot_orders %}
+<div class="section">
+    <h2>📦 LOT Detail Rows — Per Stock Category (Pages 2–4)</h2>
+    <table>
+        <tr>
+            <th>PO Number</th><th>LOT ID</th><th>Product</th><th>Item No</th>
+            <th>UK Size</th><th>Stock Status</th><th>Qty</th>
+            <th>Unit Price</th><th>Line Total</th><th>Source File</th>
+        </tr>
+        {% for o in lot_orders %}
+        <tr>
+            <td>{{ o.po_number }}</td>
+            <td>{{ o.lot_id }}</td>
+            <td>{{ o.product }}</td>
+            <td>{{ o.item_number }}</td>
+            <td>{{ o.uk_size }}</td>
+            <td>
+                {% if o.stock_status == "NOPK-LNCH" %}
+                    <span class="badge badge-nopk">NOPK-LNCH</span>
+                {% elif o.stock_status == "Retail" %}
+                    <span class="badge badge-retail">Retail</span>
+                {% elif o.stock_status == "Wholesale" %}
+                    <span class="badge badge-wholesale">Wholesale</span>
+                {% else %}
+                    {{ o.stock_status }}
+                {% endif %}
+            </td>
+            <td><strong>{{ o.quantity }}</strong></td>
+            <td>£{{ o.unit_price }}</td>
+            <td>£{{ o.line_total }}</td>
+            <td>{{ o.source_file }}</td>
+            <td>
+    <form action="/delete/{{ o.id }}" method="POST" onsubmit="return confirm('Delete this record?')">
+        <button type="submit" style="background:#dc2626;color:white;border:none;padding:5px 12px;border-radius:4px;cursor:pointer;">
+            🗑️
+        </button>
+    </form>
+</td>
+        </tr>
+        {% endfor %}
+    </table>
+</div>
+{% endif %}
+
+{% else %}
+<div class="empty">
+    <p>📭 No orders in the database yet.<br>Upload a PDF above to get started.</p>
+</div>
+{% endif %}
+
+</body>
+</html>
